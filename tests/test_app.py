@@ -225,6 +225,32 @@ class WindowTests(unittest.TestCase):
             self.window.delete_all_entries()
         self.assertEqual(self.window.calendar_summary.text(), "February 2027: 0 entries\n2027 total: 0 entries")
 
+    def test_browsing_month_clears_entries_unless_all_dates_is_active(self):
+        today = QDate.currentDate()
+        earlier = today.addMonths(-1)
+        self.load_dated_entries([
+            ("Today's entry", datetime.now().astimezone()),
+            ("Earlier entry", datetime(earlier.year(), earlier.month(), earlier.day(), 12).astimezone()),
+        ])
+        self.assertEqual(self.window.entries.count(), 1)
+        self.assertTrue(self.window.today_button.isChecked())
+        self.window.calendar.showPreviousMonth()
+        self.assertEqual(self.window.entries.count(), 0)
+        self.assertFalse(self.window.today_button.isChecked())
+        self.assertFalse(self.window.edit_button.isEnabled())
+        self.assertIn("Select a day", self.window.empty_label.text())
+        self.window.calendar.setSelectedDate(earlier)
+        self.assertEqual(self.window.entries.count(), 1)
+        self.assertIn("Earlier entry", self.window.entries.item(0).text())
+        self.window.all_dates_button.click()
+        self.window.calendar.showNextMonth()
+        self.assertEqual(self.window.entries.count(), 2)
+        self.assertTrue(self.window.all_dates_button.isChecked())
+        self.window.today_button.click()
+        self.assertEqual(self.window.entries.count(), 1)
+        self.assertTrue(self.window.today_button.isChecked())
+        self.assertFalse(self.window.all_dates_button.isChecked())
+
     def test_local_midnight_date_filter(self):
         today = datetime.now().astimezone().date()
         midnight = datetime.combine(today, time.min).astimezone()

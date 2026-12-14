@@ -255,13 +255,14 @@ class MainWindow(QMainWindow):
         self.all_dates_button.clicked.connect(self.show_all_dates)
         calendar_layout.addWidget(self.all_dates_button)
         self.today_button = QPushButton("Go to today")
+        self.today_button.setCheckable(True)
         self.today_button.setToolTip("Return to the current month and day and show today's entries.")
         self.today_button.clicked.connect(self.show_today)
         calendar_layout.addWidget(self.today_button)
         self.calendar_summary = QLabel()
         self.calendar_summary.setWordWrap(True)
         calendar_layout.addWidget(self.calendar_summary)
-        self.calendar.currentPageChanged.connect(lambda _year, _month: self.update_calendar_summary())
+        self.calendar.currentPageChanged.connect(lambda _year, _month: self.refresh())
         calendar_layout.addStretch()
         results_row.addLayout(calendar_layout)
         layout.addLayout(results_row, 1)
@@ -302,6 +303,11 @@ class MainWindow(QMainWindow):
 
     def update_calendar_summary(self):
         year, month = self.calendar.yearShown(), self.calendar.monthShown()
+        today = QDate.currentDate()
+        self.today_button.setChecked(
+            self.selected_day == today.toPython()
+            and year == today.year() and month == today.month()
+        )
         dates = [datetime.fromisoformat(entry.created_at).astimezone().date()
                  for entry in self.store.list_entries()]
         month_count = sum(day.year == year and day.month == month for day in dates)
@@ -316,9 +322,15 @@ class MainWindow(QMainWindow):
         selected = self.selected_entry()
         select_id = select_id or (selected.id if selected else None)
         matches = self.store.list_entries(self.search.text())
+        needs_day = self.selected_day is not None and (
+            self.selected_day.year != self.calendar.yearShown()
+            or self.selected_day.month != self.calendar.monthShown()
+        )
         if self.selected_day is not None:
             matches = [entry for entry in matches
                        if datetime.fromisoformat(entry.created_at).astimezone().date() == self.selected_day]
+        if needs_day:
+            matches = []
         total = len(self.store.list_entries())
         self.entries.clear()
         for entry in matches:
@@ -329,8 +341,12 @@ class MainWindow(QMainWindow):
             if entry.id == select_id:
                 self.entries.setCurrentItem(item)
         date_label = self.selected_day.strftime("%d %b %Y") if self.selected_day else "All dates"
+        if needs_day:
+            date_label = "Select a day"
         self.count_label.setText(f"{date_label} · {len(matches)} of {total} entries")
-        if not total:
+        if needs_day:
+            empty_message = "Select a day in this month to view its entries."
+        elif not total:
             empty_message = "No entries yet. Log your first annoyance above."
         elif self.search.text():
             empty_message = "No matching entries. Try another search or choose Show all dates."
