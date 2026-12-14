@@ -284,6 +284,11 @@ class MainWindow(QMainWindow):
         self.calendar_summary = QLabel()
         self.calendar_summary.setTextFormat(Qt.TextFormat.RichText)
         self.calendar_summary.setWordWrap(True)
+        self.calendar_summary.setTextInteractionFlags(
+            Qt.TextInteractionFlag.LinksAccessibleByMouse | Qt.TextInteractionFlag.LinksAccessibleByKeyboard
+        )
+        self.calendar_summary.setOpenExternalLinks(False)
+        self.calendar_summary.linkActivated.connect(self.navigate_to_month)
         calendar_layout.addWidget(self.calendar_summary)
         self.calendar.currentPageChanged.connect(lambda _year, _month: self.refresh())
         calendar_layout.addStretch()
@@ -322,6 +327,10 @@ class MainWindow(QMainWindow):
         item = self.entries.currentItem()
         return item.data(Qt.ItemDataRole.UserRole) if item else None
 
+    def navigate_to_month(self, link):
+        year, month = map(int, link.split(":"))
+        self.calendar.setCurrentPage(year, month)
+
     def update_actions(self):
         selected = self.selected_entry() is not None
         self.edit_button.setEnabled(selected)
@@ -347,9 +356,14 @@ class MainWindow(QMainWindow):
             return f'<span style="color: #808080;">{text}</span>' if count == 0 else text
 
         lines = [count_line(f"{year} total", year_count), ""]
+        link_colour = self.calendar_summary.palette().color(self.calendar_summary.foregroundRole()).name()
         for month_number, count in enumerate(month_counts, start=1):
             month_name = self.calendar.locale().standaloneMonthName(month_number)
-            lines.append(count_line(month_name, count))
+            line = count_line(month_name, count)
+            if count:
+                line = (f'<a href="{year}:{month_number}" '
+                        f'style="color: {link_colour}; text-decoration: underline;">{line}</a>')
+            lines.append(line)
         self.calendar_summary.setText("<br>\n".join(lines))
 
     def refresh(self, select_id=None):

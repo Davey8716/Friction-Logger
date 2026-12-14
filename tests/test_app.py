@@ -233,6 +233,36 @@ class WindowTests(unittest.TestCase):
         self.assertIn("2027 total: 0 entries", self.window.calendar_summary.text())
         self.assertEqual(self.window.calendar_summary.text().count(": 0 entries"), 13)
 
+    def test_month_summary_links_navigate_within_year_and_preserve_filters(self):
+        self.load_dated_entries([
+            ("Audio November", datetime(2026, 11, 14, 12).astimezone()),
+            ("Audio December", datetime(2026, 12, 14, 12).astimezone()),
+            ("Audio January", datetime(2027, 1, 1, 12).astimezone()),
+        ])
+        self.window.calendar.setSelectedDate(QDate(2026, 12, 14))
+        self.window.search.setText("audio")
+        summary = self.window.calendar_summary.text()
+        self.assertIn('href="2026:11"', summary)
+        self.assertIn('href="2026:12"', summary)
+        self.assertNotIn('href="2026:1"', summary)
+        selected = self.window.selected_day
+        self.window.calendar_summary.linkActivated.emit("2026:11")
+        self.assertEqual(self.window.calendar.yearShown(), 2026)
+        self.assertEqual(self.window.calendar.monthShown(), 11)
+        self.assertEqual(self.window.selected_day, selected)
+        self.assertEqual(self.window.search.text(), "audio")
+        self.assertEqual(self.window.entries.count(), 0)
+        self.window.all_dates_button.click()
+        self.window.calendar_summary.linkActivated.emit("2026:12")
+        self.assertEqual(self.window.entries.count(), 3)
+        self.assertTrue(self.window.all_dates_button.isChecked())
+        self.window.calendar.setCurrentPage(2027, 2)
+        self.assertIn('href="2027:1"', self.window.calendar_summary.text())
+        self.window.calendar_summary.linkActivated.emit("2027:1")
+        self.assertEqual(self.window.calendar.yearShown(), 2027)
+        self.assertEqual(self.window.calendar.monthShown(), 1)
+        self.assertEqual(self.window.search.text(), "audio")
+
     def test_browsing_month_clears_entries_unless_all_dates_is_active(self):
         today = QDate.currentDate()
         earlier = today.addMonths(-1)

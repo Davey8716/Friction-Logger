@@ -11,6 +11,8 @@ Browsing away from the selected day's month clears the list until you choose a
 day in that month. **Show all dates** keeps the full log visible while browsing.
 Below the calendar buttons, all 12 months of the displayed year have entry counts,
 along with the year's total. These include entries hidden by search or the selected-day filter.
+Click an underlined month with entries to jump the calendar to that month in the
+listed year. Empty months stay grey and cannot be clicked.
 Search narrows the selected day's entries; choose **Show all dates** to search the
 whole log. New entries always use the current date/time and return the view to today.
 Select an entry to edit or delete it; double-click also opens the editor.
