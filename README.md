@@ -3,14 +3,14 @@
 A small PySide6 desktop app for keeping PC annoyances in one place.
 Write an entry, click **Add entry**, and find it later using instant search.
 Entries have automatic local date/time stamps and appear newest first.
-The calendar beside the log starts on today and shows today's entries. Select
+The calendar beside the search and input fields starts on today and shows today's entries. Select
 a day to view its entries, or click **Show all dates** to view the entire log.
 Click **Go to today** to jump back to the current month and day and view today's entries.
 Use the matching month and year dropdowns in the calendar header to jump directly to another month or year.
 Browsing away from the selected day's month clears the list until you choose a
 day in that month. **Show all dates** keeps the full log visible while browsing.
-The text beneath the calendar buttons shows entry totals for the displayed month
-and year, including entries hidden by search or the selected-day filter.
+Below the calendar buttons, all 12 months of the displayed year have entry counts,
+along with the year's total. These include entries hidden by search or the selected-day filter.
 Search narrows the selected day's entries; choose **Show all dates** to search the
 whole log. New entries always use the current date/time and return the view to today.
 Select an entry to edit or delete it; double-click also opens the editor.

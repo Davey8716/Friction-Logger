@@ -3,6 +3,7 @@
 import argparse
 import sys
 from datetime import datetime
+from html import escape
 from pathlib import Path
 
 from PySide6.QtCore import QDate, QPointF, QRectF, Qt, QStandardPaths, Signal
@@ -172,22 +173,27 @@ class MainWindow(QMainWindow):
         title.setFont(font)
         layout.addWidget(title)
         layout.addWidget(QLabel("Get PC annoyances out of your head and into one place."))
+        results_row = QHBoxLayout()
+        results_row.setSpacing(12)
+        entry_layout = QVBoxLayout()
+        entry_layout.setSpacing(6)
+        results_row.addLayout(entry_layout, 1)
         self.search = QLineEdit()
         self.search.setFixedWidth(500)
         self.search.setPlaceholderText("Search by wording…")
         self.search.setAccessibleName("Search entries by wording")
         self.search.setClearButtonEnabled(True)
         self.search.textChanged.connect(lambda: self.refresh())
-        layout.addWidget(self.search)
+        entry_layout.addWidget(self.search)
 
         entry_label = QLabel("&What's annoying you?")
-        layout.addWidget(entry_label)
+        entry_layout.addWidget(entry_label)
         self.editor = EntryEditor()
         self.editor.setFixedWidth(500)
         self.editor.save_requested.connect(self.add_entry)
         self.editor.setMaximumHeight(130)
         entry_label.setBuddy(self.editor)
-        layout.addWidget(self.editor)
+        entry_layout.addWidget(self.editor)
         add_controls = QWidget()
         add_controls.setFixedWidth(500)
         add_row = QHBoxLayout(add_controls)
@@ -201,12 +207,10 @@ class MainWindow(QMainWindow):
             lambda: self.add_button.setEnabled(bool(self.editor.toPlainText().strip()))
         )
         add_row.addWidget(self.add_button)
-        layout.addWidget(add_controls)
+        entry_layout.addWidget(add_controls)
 
         self.count_label = QLabel()
-        layout.addWidget(self.count_label)
-        results_row = QHBoxLayout()
-        results_row.setSpacing(12)
+        entry_layout.addWidget(self.count_label)
         log_layout = QVBoxLayout()
         log_layout.setSpacing(6)
         self.entries = QListWidget()
@@ -238,7 +242,7 @@ class MainWindow(QMainWindow):
         actions.addWidget(self.delete_button)
         actions.addWidget(self.delete_all_button)
         log_layout.addWidget(entry_controls)
-        results_row.addLayout(log_layout, 1)
+        entry_layout.addLayout(log_layout, 1)
 
         calendar_sidebar = QWidget()
         calendar_layout = QVBoxLayout(calendar_sidebar)
@@ -278,6 +282,7 @@ class MainWindow(QMainWindow):
         self.today_button.clicked.connect(self.show_today)
         calendar_layout.addWidget(self.today_button, 0, Qt.AlignmentFlag.AlignHCenter)
         self.calendar_summary = QLabel()
+        self.calendar_summary.setTextFormat(Qt.TextFormat.RichText)
         self.calendar_summary.setWordWrap(True)
         calendar_layout.addWidget(self.calendar_summary)
         self.calendar.currentPageChanged.connect(lambda _year, _month: self.refresh())
@@ -332,13 +337,20 @@ class MainWindow(QMainWindow):
         )
         dates = [datetime.fromisoformat(entry.created_at).astimezone().date()
                  for entry in self.store.list_entries()]
-        month_count = sum(day.year == year and day.month == month for day in dates)
-        year_count = sum(day.year == year for day in dates)
-        month_name = self.calendar.locale().standaloneMonthName(month)
-        self.calendar_summary.setText(
-            f"{month_name} {year}: {month_count} {'entry' if month_count == 1 else 'entries'}\n"
-            f"{year} total: {year_count} {'entry' if year_count == 1 else 'entries'}"
-        )
+        month_counts = [0] * 12
+        for day in dates:
+            if day.year == year:
+                month_counts[day.month - 1] += 1
+        year_count = sum(month_counts)
+        def count_line(label, count):
+            text = escape(f"{label}: {count} {'entry' if count == 1 else 'entries'}")
+            return f'<span style="color: #808080;">{text}</span>' if count == 0 else text
+
+        lines = [count_line(f"{year} total", year_count), ""]
+        for month_number, count in enumerate(month_counts, start=1):
+            month_name = self.calendar.locale().standaloneMonthName(month_number)
+            lines.append(count_line(month_name, count))
+        self.calendar_summary.setText("<br>\n".join(lines))
 
     def refresh(self, select_id=None):
         selected = self.selected_entry()
