@@ -145,10 +145,15 @@ class MainWindow(QMainWindow):
         # Clicking the highlighted day also reapplies it after choosing All dates.
         self.calendar.clicked.connect(lambda _: self.select_calendar_day())
         calendar_layout.addWidget(self.calendar)
-        self.all_dates_button = QPushButton("All dates")
+        self.all_dates_button = QPushButton("Show all dates")
+        self.all_dates_button.setToolTip("Show entries from every date, keeping any search text active.")
         self.all_dates_button.setCheckable(True)
         self.all_dates_button.clicked.connect(self.show_all_dates)
         calendar_layout.addWidget(self.all_dates_button)
+        self.today_button = QPushButton("Go to today")
+        self.today_button.setToolTip("Return to the current month and day and show today's entries.")
+        self.today_button.clicked.connect(self.show_today)
+        calendar_layout.addWidget(self.today_button)
         calendar_layout.addStretch()
         results_row.addLayout(calendar_layout)
         layout.addLayout(results_row, 1)
@@ -168,6 +173,13 @@ class MainWindow(QMainWindow):
 
     def show_all_dates(self):
         self.selected_day = None
+        self.refresh()
+
+    def show_today(self):
+        today = QDate.currentDate()
+        self.selected_day = today.toPython()
+        self.calendar.setSelectedDate(today)
+        self.calendar.showSelectedDate()
         self.refresh()
 
     def selected_entry(self):
@@ -201,9 +213,9 @@ class MainWindow(QMainWindow):
         if not total:
             empty_message = "No entries yet. Log your first annoyance above."
         elif self.search.text():
-            empty_message = "No matching entries. Try another search or choose All dates."
+            empty_message = "No matching entries. Try another search or choose Show all dates."
         elif self.selected_day is not None:
-            empty_message = "No entries for this day. Choose another day or All dates."
+            empty_message = "No entries for this day. Choose another day or Show all dates."
         else:
             empty_message = "No entries yet."
         self.empty_label.setText(empty_message)

@@ -218,6 +218,30 @@ class WindowTests(unittest.TestCase):
         self.assertEqual(self.window.entries.count(), 1)
         self.assertIn("Before midnight", self.window.entries.item(0).text())
 
+    def test_today_button_restores_day_and_visible_month(self):
+        now = datetime.now().astimezone()
+        self.load_dated_entries([
+            ("Audio today", now), ("Monitor today", now),
+            ("Audio earlier", now - timedelta(days=40)),
+        ])
+        today = QDate.currentDate()
+        self.window.calendar.setSelectedDate(today.addMonths(-2))
+        self.window.all_dates_button.click()
+        self.window.search.setText("Audio")
+        self.window.today_button.click()
+        self.assertEqual(self.window.selected_day, today.toPython())
+        self.assertEqual(self.window.calendar.selectedDate(), today)
+        self.assertEqual(self.window.calendar.monthShown(), today.month())
+        self.assertEqual(self.window.calendar.yearShown(), today.year())
+        self.assertFalse(self.window.all_dates_button.isChecked())
+        self.assertEqual(self.window.entries.count(), 1)
+        self.assertIn("Audio today", self.window.entries.item(0).text())
+        # Month navigation can leave today's selection unchanged.
+        self.window.calendar.setCurrentPage(today.year() - 1, today.month())
+        self.window.today_button.click()
+        self.assertEqual(self.window.calendar.yearShown(), today.year())
+        self.assertEqual(self.window.calendar.monthShown(), today.month())
+
     def test_add_from_past_day_returns_to_today_and_delete_refreshes(self):
         self.window.calendar.setSelectedDate(QDate.currentDate().addDays(-5))
         self.window.search.setText("unmatched")
