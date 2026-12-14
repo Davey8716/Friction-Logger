@@ -67,10 +67,9 @@ class EntryStore:
                 temporary.unlink(missing_ok=True)
         self._entries = entries
 
-    def list_entries(self, query=""):
-        query = query.casefold()
+    def list_entries(self):
         return sorted(
-            (entry for entry in self._entries if query in entry.text.casefold()),
+            self._entries,
             key=lambda entry: datetime.fromisoformat(entry.created_at), reverse=True,
         )
 

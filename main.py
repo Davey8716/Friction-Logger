@@ -7,9 +7,9 @@ from html import escape
 from pathlib import Path
 
 from PySide6.QtCore import QDate, QPointF, QRectF, Qt, QStandardPaths, Signal
-from PySide6.QtGui import QColor, QFontMetricsF, QKeySequence, QPainter, QShortcut
+from PySide6.QtGui import QColor, QFontMetricsF, QPainter
 from PySide6.QtWidgets import (
-    QApplication, QCalendarWidget, QComboBox, QDialog, QDialogButtonBox, QFrame, QHBoxLayout, QLabel, QLineEdit,
+    QApplication, QCalendarWidget, QComboBox, QDialog, QDialogButtonBox, QFrame, QHBoxLayout, QLabel,
     QListWidget, QListWidgetItem, QMainWindow, QMessageBox, QPlainTextEdit,
     QPushButton, QToolButton, QVBoxLayout, QWidget,
 )
@@ -178,14 +178,6 @@ class MainWindow(QMainWindow):
         entry_layout = QVBoxLayout()
         entry_layout.setSpacing(6)
         results_row.addLayout(entry_layout, 1)
-        self.search = QLineEdit()
-        self.search.setFixedWidth(500)
-        self.search.setPlaceholderText("Search by wording…")
-        self.search.setAccessibleName("Search entries by wording")
-        self.search.setClearButtonEnabled(True)
-        self.search.textChanged.connect(lambda: self.refresh())
-        entry_layout.addWidget(self.search)
-
         entry_label = QLabel("&What's annoying you?")
         entry_layout.addWidget(entry_label)
         self.editor = EntryEditor()
@@ -271,7 +263,7 @@ class MainWindow(QMainWindow):
         calendar_layout.addWidget(self.calendar_frame)
         self.all_dates_button = QPushButton("Show all dates")
         self.all_dates_button.setFixedWidth(150)
-        self.all_dates_button.setToolTip("Show entries from every date, keeping any search text active.")
+        self.all_dates_button.setToolTip("Show entries from every date.")
         self.all_dates_button.setCheckable(True)
         self.all_dates_button.clicked.connect(self.show_all_dates)
         calendar_layout.addWidget(self.all_dates_button, 0, Qt.AlignmentFlag.AlignHCenter)
@@ -299,13 +291,8 @@ class MainWindow(QMainWindow):
         results_row.addLayout(calendar_column)
         layout.addLayout(results_row, 1)
 
-        QShortcut(QKeySequence.StandardKey.Find, self, activated=self.focus_search)
         self.refresh()
         self.editor.setFocus()
-
-    def focus_search(self):
-        self.search.setFocus()
-        self.search.selectAll()
 
     def select_calendar_day(self):
         day = self.calendar.selectedDate()
@@ -369,7 +356,7 @@ class MainWindow(QMainWindow):
     def refresh(self, select_id=None):
         selected = self.selected_entry()
         select_id = select_id or (selected.id if selected else None)
-        matches = self.store.list_entries(self.search.text())
+        matches = self.store.list_entries()
         needs_day = self.selected_day is not None and (
             self.selected_day.year != self.calendar.yearShown()
             or self.selected_day.month != self.calendar.monthShown()
@@ -396,8 +383,6 @@ class MainWindow(QMainWindow):
             empty_message = "Select a day in this month to view its entries."
         elif not total:
             empty_message = "No entries yet. Log your first annoyance above."
-        elif self.search.text():
-            empty_message = "No matching entries. Try another search or choose Show all dates."
         elif self.selected_day is not None:
             empty_message = "No entries for this day. Choose another day or Show all dates."
         else:
@@ -424,7 +409,6 @@ class MainWindow(QMainWindow):
         self.selected_day = datetime.now().astimezone().date()
         self.calendar.setSelectedDate(QDate(self.selected_day.year, self.selected_day.month, self.selected_day.day))
         self.calendar.showSelectedDate()
-        self.search.clear()
         self.refresh(entry.id)
         self.editor.setFocus()
 
@@ -448,7 +432,7 @@ class MainWindow(QMainWindow):
             return
         answer = QMessageBox.question(
             self, "Delete all entries?",
-            f"Permanently delete all {total} saved entries, including those hidden by date or search?\n\nThis cannot be undone.",
+            f"Permanently delete all {total} saved entries, including those hidden by date?\n\nThis cannot be undone.",
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
             QMessageBox.StandardButton.No,
         )
@@ -459,7 +443,6 @@ class MainWindow(QMainWindow):
         except OSError as error:
             self.save_error(error)
             return
-        self.search.clear()
         self.refresh()
 
     def delete_entry(self):
@@ -482,7 +465,7 @@ class MainWindow(QMainWindow):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Log and search PC annoyances.")
+    parser = argparse.ArgumentParser(description="Log and browse PC annoyances.")
     parser.add_argument("--data-file", type=Path, help="Use a specific JSON file instead of your normal entries.")
     args = parser.parse_args()
     app = QApplication(sys.argv)

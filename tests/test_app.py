@@ -30,16 +30,13 @@ class StoreTests(unittest.TestCase):
         updated = self.store.update(first.id, "Audio switches — café")
         self.assertEqual(updated.created_at, first.created_at)
         reloaded = EntryStore(self.path)
-        self.assertEqual(reloaded.list_entries("CAFÉ"), [updated])
+        self.assertIn(updated, reloaded.list_entries())
         reloaded.delete(second.id)
         self.assertEqual(EntryStore(self.path).list_entries(), [updated])
         self.assertEqual(json.loads(self.path.read_text(encoding="utf-8"))[0]["text"], updated.text)
 
-    def test_literal_search_and_blank_validation(self):
+    def test_blank_validation(self):
         entry = self.store.add("100% of [windows] use_under_scores")
-        for query in ("100%", "[windows]", "use_under", "WINDOWS"):
-            self.assertEqual(self.store.list_entries(query), [entry])
-        self.assertEqual(self.store.list_entries("missing"), [])
         with self.assertRaises(ValueError):
             self.store.add(" \n ")
         with self.assertRaises(ValueError):
@@ -79,18 +76,13 @@ class WindowTests(unittest.TestCase):
         self.app.processEvents()
         self.addCleanup(self.window.close)
 
-    def test_add_search_and_delete_confirmation(self):
+    def test_add_and_delete_confirmation(self):
         self.assertFalse(self.window.add_button.isEnabled())
         self.window.editor.setPlainText("Audio resets\nEvery restart")
         self.window.add_button.click()
         self.assertEqual(self.window.entries.count(), 1)
         self.assertEqual(self.window.editor.toPlainText(), "")
         self.assertTrue(self.window.edit_button.isEnabled())
-        self.window.search.setText("MISSING")
-        self.assertEqual(self.window.entries.count(), 0)
-        self.assertFalse(self.window.delete_button.isEnabled())
-        self.window.search.setText("AUDIO")
-        self.assertEqual(self.window.entries.count(), 1)
         self.window.entries.setCurrentRow(0)
         with patch("main.QMessageBox.question", return_value=QMessageBox.StandardButton.No):
             self.window.delete_entry()
@@ -124,15 +116,13 @@ class WindowTests(unittest.TestCase):
         self.window.editor.setPlainText("Keyboard entry")
         QTest.keyClick(self.window.editor, Qt.Key.Key_Return)
         self.assertEqual(len(self.store.list_entries()), 1)
-        QTest.keyClick(self.window.editor, Qt.Key.Key_F, Qt.KeyboardModifier.ControlModifier)
-        self.assertTrue(self.window.search.hasFocus())
 
     def test_delete_all_confirmation_and_save_failure(self):
         self.assertFalse(self.window.delete_all_button.isEnabled())
         self.store.add("Audio")
         self.store.add("Monitor")
-        self.window.search.setText("Audio")
-        self.assertEqual(self.window.entries.count(), 1)
+        self.window.refresh()
+        self.assertEqual(self.window.entries.count(), 2)
         self.assertTrue(self.window.delete_all_button.isEnabled())
         with patch("main.QMessageBox.question", return_value=QMessageBox.StandardButton.No):
             self.window.delete_all_button.click()
@@ -145,12 +135,11 @@ class WindowTests(unittest.TestCase):
                     message.assert_called_once()
         self.assertEqual(self.store.path.read_bytes(), before)
         self.assertEqual(len(self.store.list_entries()), 2)
-        self.assertEqual(self.window.entries.count(), 1)
+        self.assertEqual(self.window.entries.count(), 2)
         with patch("main.QMessageBox.question", return_value=QMessageBox.StandardButton.Yes):
             self.window.delete_all_button.click()
         self.assertEqual(EntryStore(self.store.path).list_entries(), [])
         self.assertEqual(self.window.entries.count(), 0)
-        self.assertEqual(self.window.search.text(), "")
         self.assertFalse(self.window.delete_all_button.isEnabled())
 
     def test_enter_save_and_shift_enter_newline(self):
@@ -175,7 +164,7 @@ class WindowTests(unittest.TestCase):
         self.window.store = self.store
         self.window.refresh()
 
-    def test_calendar_today_other_days_search_and_all_dates(self):
+    def test_calendar_today_other_days_and_all_dates(self):
         now = datetime.now().astimezone()
         yesterday = now - timedelta(days=1)
         self.load_dated_entries([
@@ -186,17 +175,13 @@ class WindowTests(unittest.TestCase):
         self.assertEqual(self.window.entries.count(), 1)
         self.window.calendar.setSelectedDate(QDate(yesterday.year, yesterday.month, yesterday.day))
         self.assertEqual(self.window.entries.count(), 2)
-        self.window.search.setText("AUDIO")
-        self.assertEqual(self.window.entries.count(), 1)
-        self.assertIn("Audio yesterday", self.window.entries.item(0).text())
         self.window.all_dates_button.click()
         self.assertIsNone(self.window.selected_day)
-        self.assertEqual(self.window.entries.count(), 2)
+        self.assertEqual(self.window.entries.count(), 3)
         # A click on the already highlighted day must restore its date filter.
         self.window.calendar.clicked.emit(self.window.calendar.selectedDate())
         self.assertEqual(self.window.selected_day, yesterday.date())
-        self.assertEqual(self.window.entries.count(), 1)
-        self.window.search.clear()
+        self.assertEqual(self.window.entries.count(), 2)
         self.window.calendar.setSelectedDate(QDate.currentDate().addDays(-10))
         self.assertEqual(self.window.entries.count(), 0)
         self.assertIn("No entries for this day", self.window.empty_label.text())
@@ -219,7 +204,6 @@ class WindowTests(unittest.TestCase):
         self.assertIn("November: 1 entry", summary)
         self.assertIn("January: 0 entries", summary)
         self.assertEqual(len(summary.splitlines()), 14)
-        self.window.search.setText("no matching wording")
         self.window.all_dates_button.click()
         self.assertEqual(self.window.calendar_summary.text(), summary)
         self.window.calendar.setCurrentPage(2026, 11)
@@ -240,7 +224,6 @@ class WindowTests(unittest.TestCase):
             ("Audio January", datetime(2027, 1, 1, 12).astimezone()),
         ])
         self.window.calendar.setSelectedDate(QDate(2026, 12, 14))
-        self.window.search.setText("audio")
         summary = self.window.calendar_summary.text()
         self.assertIn('href="2026:11"', summary)
         self.assertIn('href="2026:12"', summary)
@@ -250,7 +233,6 @@ class WindowTests(unittest.TestCase):
         self.assertEqual(self.window.calendar.yearShown(), 2026)
         self.assertEqual(self.window.calendar.monthShown(), 11)
         self.assertEqual(self.window.selected_day, selected)
-        self.assertEqual(self.window.search.text(), "audio")
         self.assertEqual(self.window.entries.count(), 0)
         self.window.all_dates_button.click()
         self.window.calendar_summary.linkActivated.emit("2026:12")
@@ -261,7 +243,6 @@ class WindowTests(unittest.TestCase):
         self.window.calendar_summary.linkActivated.emit("2027:1")
         self.assertEqual(self.window.calendar.yearShown(), 2027)
         self.assertEqual(self.window.calendar.monthShown(), 1)
-        self.assertEqual(self.window.search.text(), "audio")
 
     def test_browsing_month_clears_entries_unless_all_dates_is_active(self):
         today = QDate.currentDate()
@@ -312,15 +293,13 @@ class WindowTests(unittest.TestCase):
         today = QDate.currentDate()
         self.window.calendar.setSelectedDate(today.addMonths(-2))
         self.window.all_dates_button.click()
-        self.window.search.setText("Audio")
         self.window.today_button.click()
         self.assertEqual(self.window.selected_day, today.toPython())
         self.assertEqual(self.window.calendar.selectedDate(), today)
         self.assertEqual(self.window.calendar.monthShown(), today.month())
         self.assertEqual(self.window.calendar.yearShown(), today.year())
         self.assertFalse(self.window.all_dates_button.isChecked())
-        self.assertEqual(self.window.entries.count(), 1)
-        self.assertIn("Audio today", self.window.entries.item(0).text())
+        self.assertEqual(self.window.entries.count(), 2)
         # Month navigation can leave today's selection unchanged.
         self.window.calendar.setCurrentPage(today.year() - 1, today.month())
         self.window.today_button.click()
@@ -362,12 +341,10 @@ class WindowTests(unittest.TestCase):
 
     def test_add_from_past_day_returns_to_today_and_delete_refreshes(self):
         self.window.calendar.setSelectedDate(QDate.currentDate().addDays(-5))
-        self.window.search.setText("unmatched")
         self.window.editor.setPlainText("New entry")
         self.window.add_button.click()
         self.assertEqual(self.window.selected_day, datetime.now().astimezone().date())
         self.assertEqual(self.window.calendar.selectedDate(), QDate.currentDate())
-        self.assertEqual(self.window.search.text(), "")
         self.assertEqual(self.window.entries.count(), 1)
         with patch("main.QMessageBox.question", return_value=QMessageBox.StandardButton.Yes):
             self.window.delete_entry()
