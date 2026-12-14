@@ -86,7 +86,6 @@ class MainWindow(QMainWindow):
         layout.addWidget(entry_label)
         self.editor = EntryEditor()
         self.editor.save_requested.connect(self.add_entry)
-        self.editor.setPlaceholderText("For example: My audio output changes every time I reconnect the monitor…")
         self.editor.setMaximumHeight(130)
         entry_label.setBuddy(self.editor)
         layout.addWidget(self.editor)
