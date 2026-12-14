@@ -5,8 +5,8 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
-from PySide6.QtCore import QDate, QRectF, Qt, QStandardPaths, Signal
-from PySide6.QtGui import QColor, QKeySequence, QPainter, QShortcut
+from PySide6.QtCore import QDate, QPointF, QRectF, Qt, QStandardPaths, Signal
+from PySide6.QtGui import QColor, QFontMetricsF, QKeySequence, QPainter, QShortcut
 from PySide6.QtWidgets import (
     QApplication, QCalendarWidget, QComboBox, QDialog, QDialogButtonBox, QHBoxLayout, QLabel, QLineEdit,
     QListWidget, QListWidgetItem, QMainWindow, QMessageBox, QPlainTextEdit,
@@ -93,12 +93,20 @@ class EntryCalendar(QCalendarWidget):
         painter.fillRect(rect, background)
         painter.setPen(QColor("#4caf50"))
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        diameter = min(rect.width(), rect.height()) - 4
-        circle = QRectF(0, 0, diameter, diameter)
-        circle.moveCenter(QRectF(rect).center())
-        painter.drawEllipse(circle)
+        painter.setBrush(Qt.BrushStyle.NoBrush)
         painter.setFont(self.font())
-        painter.drawText(rect, Qt.AlignmentFlag.AlignCenter, self.locale().toString(day.day()))
+        day_text = self.locale().toString(day.day())
+        text_bounds = QFontMetricsF(painter.font()).tightBoundingRect(day_text)
+        centre = QRectF(rect).center()
+        diameter = min(20, rect.width() - 6, rect.height() - 6)
+        circle = QRectF(0, 0, diameter, diameter)
+        circle.moveCenter(centre)
+        circle.translate(-1, 0)
+        painter.drawEllipse(circle)
+        # Centre the visible digits rather than the font's line-height box.
+        baseline = QPointF(centre.x() - text_bounds.center().x(),
+                           centre.y() - text_bounds.center().y())
+        painter.drawText(baseline, day_text)
         painter.restore()
 
 
