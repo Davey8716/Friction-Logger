@@ -3,6 +3,7 @@
 A small PySide6 desktop app for keeping PC annoyances in one place.
 Write an entry, click **Add entry**, and browse it later using the calendar.
 Entries have automatic local date/time stamps and appear newest first.
+Times use a 12-hour clock with AM/PM.
 The calendar beside the input field starts on today and shows today's entries. Select
 a day to view its entries, or click **Show all dates** to view the entire log.
 Click **Go to today** to jump back to the current month and day and view today's entries.

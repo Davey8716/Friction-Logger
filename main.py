@@ -209,7 +209,7 @@ class MainWindow(QMainWindow):
         self.entries.setFixedWidth(500)
         self.entries.setAccessibleName("Saved annoyances")
         self.entries.setWordWrap(True)
-        self.entries.setSpacing(6)
+        self.entries.setSpacing(4)
         self.entries.setTextElideMode(Qt.TextElideMode.ElideNone)
         self.entries.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.entries.itemSelectionChanged.connect(self.update_actions)
@@ -369,8 +369,8 @@ class MainWindow(QMainWindow):
         total = len(self.store.list_entries())
         self.entries.clear()
         for entry in matches:
-            stamp = datetime.fromisoformat(entry.created_at).astimezone().strftime("%d %b %Y, %H:%M")
-            item = QListWidgetItem(f"{stamp}\n\n{entry.text}")
+            stamp = datetime.fromisoformat(entry.created_at).astimezone().strftime("%d %b %Y, %I:%M %p")
+            item = QListWidgetItem(f"{stamp}\n{entry.text}")
             item.setData(Qt.ItemDataRole.UserRole, entry)
             self.entries.addItem(item)
             if entry.id == select_id:
