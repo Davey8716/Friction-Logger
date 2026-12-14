@@ -258,6 +258,10 @@ class MainWindow(QMainWindow):
         self.today_button.setToolTip("Return to the current month and day and show today's entries.")
         self.today_button.clicked.connect(self.show_today)
         calendar_layout.addWidget(self.today_button)
+        self.calendar_summary = QLabel()
+        self.calendar_summary.setWordWrap(True)
+        calendar_layout.addWidget(self.calendar_summary)
+        self.calendar.currentPageChanged.connect(lambda _year, _month: self.update_calendar_summary())
         calendar_layout.addStretch()
         results_row.addLayout(calendar_layout)
         layout.addLayout(results_row, 1)
@@ -296,6 +300,18 @@ class MainWindow(QMainWindow):
         self.delete_button.setEnabled(selected)
         self.delete_all_button.setEnabled(bool(self.store.list_entries()))
 
+    def update_calendar_summary(self):
+        year, month = self.calendar.yearShown(), self.calendar.monthShown()
+        dates = [datetime.fromisoformat(entry.created_at).astimezone().date()
+                 for entry in self.store.list_entries()]
+        month_count = sum(day.year == year and day.month == month for day in dates)
+        year_count = sum(day.year == year for day in dates)
+        month_name = self.calendar.locale().standaloneMonthName(month)
+        self.calendar_summary.setText(
+            f"{month_name} {year}: {month_count} {'entry' if month_count == 1 else 'entries'}\n"
+            f"{year} total: {year_count} {'entry' if year_count == 1 else 'entries'}"
+        )
+
     def refresh(self, select_id=None):
         selected = self.selected_entry()
         select_id = select_id or (selected.id if selected else None)
@@ -326,6 +342,7 @@ class MainWindow(QMainWindow):
         self.all_dates_button.setChecked(self.selected_day is None)
         self.empty_label.setVisible(not matches)
         self.entries.setVisible(bool(matches))
+        self.update_calendar_summary()
         self.update_actions()
 
     def save_error(self, error):

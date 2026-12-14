@@ -204,6 +204,27 @@ class WindowTests(unittest.TestCase):
         self.window.all_dates_button.click()
         self.assertEqual(self.window.entries.count(), 3)
 
+    def test_calendar_summary_tracks_visible_month_and_year(self):
+        self.load_dated_entries([
+            ("Audio", datetime(2026, 12, 14, 12).astimezone()),
+            ("Monitor", datetime(2026, 12, 15, 12).astimezone()),
+            ("Keyboard", datetime(2026, 11, 1, 12).astimezone()),
+            ("Mouse", datetime(2027, 1, 1, 12).astimezone()),
+        ])
+        self.window.calendar.setCurrentPage(2026, 12)
+        self.window.refresh()
+        self.assertEqual(self.window.calendar_summary.text(), "December 2026: 2 entries\n2026 total: 3 entries")
+        self.window.search.setText("no matching wording")
+        self.window.all_dates_button.click()
+        self.assertEqual(self.window.calendar_summary.text(), "December 2026: 2 entries\n2026 total: 3 entries")
+        self.window.calendar.setCurrentPage(2026, 11)
+        self.assertEqual(self.window.calendar_summary.text(), "November 2026: 1 entry\n2026 total: 3 entries")
+        self.window.calendar.setCurrentPage(2027, 2)
+        self.assertEqual(self.window.calendar_summary.text(), "February 2027: 0 entries\n2027 total: 1 entry")
+        with patch("main.QMessageBox.question", return_value=QMessageBox.StandardButton.Yes):
+            self.window.delete_all_entries()
+        self.assertEqual(self.window.calendar_summary.text(), "February 2027: 0 entries\n2027 total: 0 entries")
+
     def test_local_midnight_date_filter(self):
         today = datetime.now().astimezone().date()
         midnight = datetime.combine(today, time.min).astimezone()
