@@ -1,4 +1,4 @@
-"""A small desktop notebook for PC annoyances."""
+"""A small desktop notebook for everyday friction."""
 
 import argparse
 import sys
@@ -156,7 +156,7 @@ class MainWindow(QMainWindow):
         super().__init__()
         self.store = store
         self.selected_day = datetime.now().astimezone().date()
-        self.setWindowTitle("PC Friction Logger")
+        self.setWindowTitle("Friction Logger")
         self.resize(825, 720)
         self.setMinimumHeight(560)
         self.setFixedWidth(825)
@@ -166,13 +166,13 @@ class MainWindow(QMainWindow):
         layout.setContentsMargins(20, 20, 20, 20)
         layout.setSpacing(6)
 
-        title = QLabel("PC Friction Logger")
+        title = QLabel("Friction Logger")
         font = title.font()
         font.setPointSize(20)
         font.setBold(True)
         title.setFont(font)
         layout.addWidget(title)
-        layout.addWidget(QLabel("Get PC annoyances out of your head and into one place."))
+        layout.addWidget(QLabel("Get annoyances out of your head and into one place."))
         results_row = QHBoxLayout()
         results_row.setSpacing(12)
         entry_layout = QVBoxLayout()
@@ -465,15 +465,17 @@ class MainWindow(QMainWindow):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Log and browse PC annoyances.")
+    parser = argparse.ArgumentParser(description="Log and browse everyday friction.")
     parser.add_argument("--data-file", type=Path, help="Use a specific JSON file instead of your normal entries.")
     args = parser.parse_args()
     app = QApplication(sys.argv)
     app_font = app.font()
     app_font.setBold(True)
     app.setFont(app_font)
+    # Retain the original data directory so existing entries remain available.
     app.setApplicationName("PC Friction Logger")
     data_path = Path(QStandardPaths.writableLocation(QStandardPaths.StandardLocation.AppLocalDataLocation))
+    app.setApplicationName("Friction Logger")
     try:
         store = EntryStore(args.data_file if args.data_file is not None else data_path / "entries.json")
     except (OSError, ValueError) as error:
@@ -481,7 +483,7 @@ def main():
         return 1
     window = MainWindow(store)
     if args.data_file is not None:
-        window.setWindowTitle(f"PC Friction Logger — {args.data_file.name}")
+        window.setWindowTitle(f"Friction Logger — {args.data_file.name}")
     window.show()
     return app.exec()
 

@@ -1,6 +1,6 @@
-# PC Friction Logger
+# Friction Logger
 
-A small PySide6 desktop app for keeping PC annoyances in one place.
+A small PySide6 desktop app for keeping everyday annoyances in one place.
 Write an entry, click **Add entry**, and browse it later using the calendar.
 Entries have automatic local date/time stamps and appear newest first.
 Times use a 12-hour clock with AM/PM.
@@ -38,6 +38,8 @@ Entries are saved immediately in a plain UTF-8 JSON file:
 ```text
 %LOCALAPPDATA%\PC Friction Logger\entries.json
 ```
+
+The data folder keeps its original name so existing entries remain available.
 
 The app creates the folder automatically on the first save. Each entry contains
 `id`, `text`, and `created_at` (an ISO timestamp with a timezone).
