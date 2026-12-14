@@ -5,7 +5,7 @@ from datetime import datetime
 from pathlib import Path
 
 from PySide6.QtCore import QDate, Qt, QStandardPaths, Signal
-from PySide6.QtGui import QKeySequence, QShortcut
+from PySide6.QtGui import QColor, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QApplication, QCalendarWidget, QDialog, QDialogButtonBox, QHBoxLayout, QLabel, QLineEdit,
     QListWidget, QListWidgetItem, QMainWindow, QMessageBox, QPlainTextEdit,
@@ -13,6 +13,23 @@ from PySide6.QtWidgets import (
 )
 
 from storage import EntryStore
+
+
+class EntryCalendar(QCalendarWidget):
+    def paintCell(self, painter, rect, day):
+        if day != QDate.currentDate():
+            super().paintCell(painter, rect, day)
+            return
+        # Keep today's number green even when Qt applies selection colours.
+        painter.save()
+        background = (self.palette().highlight() if day == self.selectedDate()
+                      else self.palette().base())
+        painter.fillRect(rect, background)
+        painter.setPen(QColor("#4caf50"))
+        painter.drawRect(rect.adjusted(0, 0, -1, -1))
+        painter.setFont(self.font())
+        painter.drawText(rect, Qt.AlignmentFlag.AlignCenter, self.locale().toString(day.day()))
+        painter.restore()
 
 
 class EntryEditor(QPlainTextEdit):
@@ -137,7 +154,7 @@ class MainWindow(QMainWindow):
 
         calendar_layout = QVBoxLayout()
         calendar_layout.setSpacing(6)
-        self.calendar = QCalendarWidget()
+        self.calendar = EntryCalendar()
         self.calendar.setAccessibleName("Filter entries by date")
         self.calendar.setVerticalHeaderFormat(QCalendarWidget.VerticalHeaderFormat.NoVerticalHeader)
         self.calendar.setSelectedDate(QDate(self.selected_day.year, self.selected_day.month, self.selected_day.day))
