@@ -12,7 +12,7 @@ from PySide6.QtCore import QDate, Qt
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QDialog, QMessageBox
 
-from main import MainWindow
+from main_window import MainWindow
 from storage import EntryStore
 
 
@@ -84,17 +84,17 @@ class WindowTests(unittest.TestCase):
         self.assertEqual(self.window.editor.toPlainText(), "")
         self.assertTrue(self.window.edit_button.isEnabled())
         self.window.entries.setCurrentRow(0)
-        with patch("main.QMessageBox.question", return_value=QMessageBox.StandardButton.No):
+        with patch("main_window.QMessageBox.question", return_value=QMessageBox.StandardButton.No):
             self.window.delete_entry()
         self.assertEqual(len(self.store.list_entries()), 1)
-        with patch("main.QMessageBox.question", return_value=QMessageBox.StandardButton.Yes):
+        with patch("main_window.QMessageBox.question", return_value=QMessageBox.StandardButton.Yes):
             self.window.delete_entry()
         self.assertEqual(EntryStore(self.store.path).list_entries(), [])
 
     def test_edit_preserves_timestamp_and_failed_save_keeps_draft(self):
         entry = self.store.add("Original")
         self.window.refresh(entry.id)
-        with patch("main.EditDialog") as dialog_class:
+        with patch("main_window.EditDialog") as dialog_class:
             dialog = dialog_class.return_value
             dialog.exec.return_value = QDialog.DialogCode.Accepted
             dialog.editor.toPlainText.return_value = "Updated"
@@ -104,7 +104,7 @@ class WindowTests(unittest.TestCase):
         self.assertEqual(updated.created_at, entry.created_at)
         self.window.editor.setPlainText("Unsaved draft")
         with patch.object(self.store, "add", side_effect=OSError("Disk full")):
-            with patch("main.QMessageBox.critical") as message:
+            with patch("main_window.QMessageBox.critical") as message:
                 self.window.add_entry()
                 message.assert_called_once()
         self.assertEqual(self.window.editor.toPlainText(), "Unsaved draft")
@@ -124,19 +124,19 @@ class WindowTests(unittest.TestCase):
         self.window.refresh()
         self.assertEqual(self.window.entries.count(), 2)
         self.assertTrue(self.window.delete_all_button.isEnabled())
-        with patch("main.QMessageBox.question", return_value=QMessageBox.StandardButton.No):
+        with patch("main_window.QMessageBox.question", return_value=QMessageBox.StandardButton.No):
             self.window.delete_all_button.click()
         self.assertEqual(len(self.store.list_entries()), 2)
         before = self.store.path.read_bytes()
-        with patch("main.QMessageBox.question", return_value=QMessageBox.StandardButton.Yes):
+        with patch("main_window.QMessageBox.question", return_value=QMessageBox.StandardButton.Yes):
             with patch("storage.os.replace", side_effect=OSError("Disk unavailable")):
-                with patch("main.QMessageBox.critical") as message:
+                with patch("main_window.QMessageBox.critical") as message:
                     self.window.delete_all_button.click()
                     message.assert_called_once()
         self.assertEqual(self.store.path.read_bytes(), before)
         self.assertEqual(len(self.store.list_entries()), 2)
         self.assertEqual(self.window.entries.count(), 2)
-        with patch("main.QMessageBox.question", return_value=QMessageBox.StandardButton.Yes):
+        with patch("main_window.QMessageBox.question", return_value=QMessageBox.StandardButton.Yes):
             self.window.delete_all_button.click()
         self.assertEqual(EntryStore(self.store.path).list_entries(), [])
         self.assertEqual(self.window.entries.count(), 0)
@@ -212,7 +212,7 @@ class WindowTests(unittest.TestCase):
         self.assertIn("2027 total: 1 entry", self.window.calendar_summary.text())
         self.assertIn("January: 1 entry", self.window.calendar_summary.text())
         self.assertIn("February: 0 entries", self.window.calendar_summary.text())
-        with patch("main.QMessageBox.question", return_value=QMessageBox.StandardButton.Yes):
+        with patch("main_window.QMessageBox.question", return_value=QMessageBox.StandardButton.Yes):
             self.window.delete_all_entries()
         self.assertIn("2027 total: 0 entries", self.window.calendar_summary.text())
         self.assertEqual(self.window.calendar_summary.text().count(": 0 entries"), 13)
@@ -346,7 +346,7 @@ class WindowTests(unittest.TestCase):
         self.assertEqual(self.window.selected_day, datetime.now().astimezone().date())
         self.assertEqual(self.window.calendar.selectedDate(), QDate.currentDate())
         self.assertEqual(self.window.entries.count(), 1)
-        with patch("main.QMessageBox.question", return_value=QMessageBox.StandardButton.Yes):
+        with patch("main_window.QMessageBox.question", return_value=QMessageBox.StandardButton.Yes):
             self.window.delete_entry()
         self.assertEqual(self.window.entries.count(), 0)
         self.assertFalse(self.window.delete_button.isEnabled())

@@ -49,6 +49,15 @@ instance at a time. Copy the file somewhere safe to back up your entries.
 Saves replace the file atomically. An unreadable or malformed file is reported
 at startup and left untouched.
 
+## Code structure
+
+- `main.py`: entry point, command-line options, and application startup.
+- `main_window.py`: main window, entry actions, and calendar filtering/summary.
+- `entry_calendar.py`: calendar navigation and date highlighting.
+- `entry_editor.py`: entry input and keyboard handling.
+- `dialogs.py`: saved-entry edit dialog.
+- `storage.py`: entry model and local JSON persistence.
+
 ## Verify
 
 ```powershell
