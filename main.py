@@ -1,5 +1,6 @@
 """A small desktop notebook for PC annoyances."""
 
+import argparse
 import sys
 from datetime import datetime
 from pathlib import Path
@@ -7,15 +8,58 @@ from pathlib import Path
 from PySide6.QtCore import QDate, Qt, QStandardPaths, Signal
 from PySide6.QtGui import QColor, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
-    QApplication, QCalendarWidget, QDialog, QDialogButtonBox, QHBoxLayout, QLabel, QLineEdit,
+    QApplication, QCalendarWidget, QComboBox, QDialog, QDialogButtonBox, QHBoxLayout, QLabel, QLineEdit,
     QListWidget, QListWidgetItem, QMainWindow, QMessageBox, QPlainTextEdit,
-    QPushButton, QVBoxLayout, QWidget,
+    QPushButton, QToolButton, QVBoxLayout, QWidget,
 )
 
 from storage import EntryStore
 
 
 class EntryCalendar(QCalendarWidget):
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        # Qt has no public setters for the controls in its navigation bar.
+        year_button = self.findChild(QToolButton, "qt_calendar_yearbutton")
+        self.navigation_bar = year_button.parentWidget()
+        self.navigation_layout = self.navigation_bar.layout()
+        month_button = self.findChild(QToolButton, "qt_calendar_monthbutton")
+        self.month_dropdown = QComboBox(self.navigation_bar)
+        self.month_dropdown.setAccessibleName("Choose calendar month")
+        self.month_dropdown.setToolTip("Choose a month")
+        self.month_dropdown.setMaxVisibleItems(12)
+        for month in range(1, 13):
+            self.month_dropdown.addItem(self.locale().standaloneMonthName(month), month)
+        self.navigation_layout.replaceWidget(month_button, self.month_dropdown)
+        month_button.hide()
+        self.month_dropdown.activated.connect(self.choose_month)
+        self.year_dropdown = QComboBox(self.navigation_bar)
+        self.year_dropdown.setAccessibleName("Choose calendar year")
+        self.year_dropdown.setToolTip("Choose a year")
+        self.year_dropdown.setMaxVisibleItems(12)
+        year = QDate.currentDate().year()
+        for value in range(year - 100, year + 101):
+            self.year_dropdown.addItem(str(value), value)
+        self.navigation_layout.replaceWidget(year_button, self.year_dropdown)
+        year_button.hide()
+        self.year_dropdown.activated.connect(self.choose_year)
+        self.currentPageChanged.connect(self.sync_navigation)
+        self.sync_navigation(self.yearShown(), self.monthShown())
+
+    def choose_month(self, index):
+        self.setCurrentPage(self.yearShown(), self.month_dropdown.itemData(index))
+
+    def choose_year(self, index):
+        self.setCurrentPage(self.year_dropdown.itemData(index), self.monthShown())
+
+    def sync_navigation(self, year, month):
+        self.month_dropdown.setCurrentIndex(self.month_dropdown.findData(month))
+        index = self.year_dropdown.findData(year)
+        if index == -1:
+            self.year_dropdown.addItem(str(year), year)
+            index = self.year_dropdown.count() - 1
+        self.year_dropdown.setCurrentIndex(index)
+
     def paintCell(self, painter, rect, day):
         if day != QDate.currentDate():
             super().paintCell(painter, rect, day)
@@ -314,15 +358,20 @@ class MainWindow(QMainWindow):
 
 
 def main():
+    parser = argparse.ArgumentParser(description="Log and search PC annoyances.")
+    parser.add_argument("--data-file", type=Path, help="Use a specific JSON file instead of your normal entries.")
+    args = parser.parse_args()
     app = QApplication(sys.argv)
     app.setApplicationName("PC Friction Logger")
     data_path = Path(QStandardPaths.writableLocation(QStandardPaths.StandardLocation.AppLocalDataLocation))
     try:
-        store = EntryStore(data_path / "entries.json")
+        store = EntryStore(args.data_file if args.data_file is not None else data_path / "entries.json")
     except (OSError, ValueError) as error:
         QMessageBox.critical(None, "Couldn't open entries", f"{error}\n\nYour existing file has not been changed.")
         return 1
     window = MainWindow(store)
+    if args.data_file is not None:
+        window.setWindowTitle(f"PC Friction Logger — {args.data_file.name}")
     window.show()
     return app.exec()
 

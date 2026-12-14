@@ -242,6 +242,39 @@ class WindowTests(unittest.TestCase):
         self.assertEqual(self.window.calendar.yearShown(), today.year())
         self.assertEqual(self.window.calendar.monthShown(), today.month())
 
+    def test_year_dropdown_and_navigation_stay_in_sync(self):
+        calendar = self.window.calendar
+        selected = self.window.selected_day
+        month = calendar.monthShown()
+        year = calendar.yearShown() - 5
+        index = calendar.year_dropdown.findData(year)
+        calendar.year_dropdown.setCurrentIndex(index)
+        calendar.year_dropdown.activated.emit(index)
+        self.assertEqual(calendar.yearShown(), year)
+        self.assertEqual(calendar.monthShown(), month)
+        self.assertEqual(self.window.selected_day, selected)
+        calendar.setCurrentPage(year + 1, 1)
+        self.assertEqual(calendar.year_dropdown.currentData(), year + 1)
+        self.window.today_button.click()
+        self.assertEqual(calendar.year_dropdown.currentData(), QDate.currentDate().year())
+
+    def test_month_dropdown_and_navigation_stay_in_sync(self):
+        calendar = self.window.calendar
+        selected = self.window.selected_day
+        calendar.setCurrentPage(2026, 12)
+        index = calendar.month_dropdown.findData(3)
+        calendar.month_dropdown.setCurrentIndex(index)
+        calendar.month_dropdown.activated.emit(index)
+        self.assertEqual(calendar.monthShown(), 3)
+        self.assertEqual(calendar.yearShown(), 2026)
+        self.assertEqual(self.window.selected_day, selected)
+        calendar.setCurrentPage(2026, 12)
+        calendar.showNextMonth()
+        self.assertEqual(calendar.month_dropdown.currentData(), 1)
+        self.assertEqual(calendar.year_dropdown.currentData(), 2027)
+        self.window.today_button.click()
+        self.assertEqual(calendar.month_dropdown.currentData(), QDate.currentDate().month())
+
     def test_add_from_past_day_returns_to_today_and_delete_refreshes(self):
         self.window.calendar.setSelectedDate(QDate.currentDate().addDays(-5))
         self.window.search.setText("unmatched")

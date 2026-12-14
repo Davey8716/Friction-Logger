@@ -6,6 +6,7 @@ Entries have automatic local date/time stamps and appear newest first.
 The calendar beside the log starts on today and shows today's entries. Select
 a day to view its entries, or click **Show all dates** to view the entire log.
 Click **Go to today** to jump back to the current month and day and view today's entries.
+Use the matching month and year dropdowns in the calendar header to jump directly to another month or year.
 Search narrows the selected day's entries; choose **Show all dates** to search the
 whole log. New entries always use the current date/time and return the view to today.
 Select an entry to edit or delete it; double-click also opens the editor.
