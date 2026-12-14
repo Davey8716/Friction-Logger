@@ -1,4 +1,4 @@
-"""Calendar widget with month/year navigation and today highlighting."""
+"""Calendar widget with navigation, today highlighting, and entry indicators."""
 
 from PySide6.QtCore import QDate, QPointF, QRectF, Qt
 from PySide6.QtGui import QColor, QFontMetricsF, QPainter
@@ -8,6 +8,7 @@ from PySide6.QtWidgets import QCalendarWidget, QComboBox, QToolButton
 class EntryCalendar(QCalendarWidget):
     def __init__(self, parent=None):
         super().__init__(parent)
+        self.entry_dates = set()
         # Qt has no public setters for the controls in its navigation bar.
         year_button = self.findChild(QToolButton, "qt_calendar_yearbutton")
         self.navigation_bar = year_button.parentWidget()
@@ -44,6 +45,27 @@ class EntryCalendar(QCalendarWidget):
     def choose_month(self, index):
         self.setCurrentPage(self.yearShown(), self.month_dropdown.itemData(index))
 
+    def set_entry_dates(self, dates):
+        dates = set(dates)
+        if dates != self.entry_dates:
+            self.entry_dates = dates
+            self.updateCells()
+
+    def paint_entry_dot(self, painter, rect, day):
+        if day not in self.entry_dates:
+            return
+        painter.save()
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor("#4caf50"))
+        text_width = QFontMetricsF(self.font()).horizontalAdvance(
+            self.locale().toString(day.day())
+        )
+        centre = QRectF(rect).center()
+        x = min(rect.right() - 3, centre.x() + max(10, text_width / 2) + 5)
+        painter.drawEllipse(QPointF(x, centre.y()), 2, 2)
+        painter.restore()
+
     def choose_year(self, index):
         self.setCurrentPage(self.year_dropdown.itemData(index), self.monthShown())
 
@@ -74,6 +96,7 @@ class EntryCalendar(QCalendarWidget):
                 square.moveCenter(QRectF(rect).center())
                 painter.drawRect(square)
                 painter.restore()
+            self.paint_entry_dot(painter, rect, day)
             return
         # Keep today's number green even when Qt applies selection colours.
         painter.save()
@@ -97,4 +120,5 @@ class EntryCalendar(QCalendarWidget):
                            centre.y() - text_bounds.center().y())
         painter.drawText(baseline, day_text)
         painter.restore()
+        self.paint_entry_dot(painter, rect, day)
 

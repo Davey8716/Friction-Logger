@@ -216,6 +216,7 @@ class MainWindow(QMainWindow):
         )
         dates = [datetime.fromisoformat(entry.created_at).astimezone().date()
                  for entry in self.store.list_entries()]
+        self.calendar.set_entry_dates(QDate(day.year, day.month, day.day) for day in dates)
         month_counts = [0] * 12
         for day in dates:
             if day.year == year:

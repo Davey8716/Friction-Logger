@@ -8,7 +8,8 @@ from unittest.mock import patch
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-from PySide6.QtCore import QDate, Qt
+from PySide6.QtCore import QDate, QRect, Qt
+from PySide6.QtGui import QColor, QImage, QPainter
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QDialog, QMessageBox
 
@@ -240,6 +241,50 @@ class WindowTests(unittest.TestCase):
         self.assertFalse(self.window.edit_button.isEnabled())
         self.window.all_dates_button.click()
         self.assertEqual(self.window.entries.count(), 3)
+
+    def test_calendar_entry_dots_follow_saved_dates_and_deletions(self):
+        now = datetime.now().astimezone()
+        earlier = now - timedelta(days=40)
+        today = QDate.currentDate()
+        earlier_day = QDate(earlier.year, earlier.month, earlier.day)
+        self.load_dated_entries([
+            ("First today", now), ("Second today", now), ("Earlier", earlier),
+        ])
+        self.assertEqual(self.window.calendar.entry_dates, {today, earlier_day})
+        self.window.all_dates_button.click()
+        self.window.calendar.setCurrentPage(earlier.year, earlier.month)
+        self.assertEqual(self.window.calendar.entry_dates, {today, earlier_day})
+        self.window.today_button.click()
+        self.window.entries.setCurrentRow(0)
+        with patch("main_window.QMessageBox.question", return_value=QMessageBox.StandardButton.Yes):
+            self.window.delete_entry()
+            self.assertIn(today, self.window.calendar.entry_dates)
+            self.window.entries.setCurrentRow(0)
+            self.window.delete_entry()
+            self.assertEqual(self.window.calendar.entry_dates, {earlier_day})
+            self.window.delete_all_entries()
+        self.assertEqual(self.window.calendar.entry_dates, set())
+        self.window.editor.setPlainText("New entry")
+        self.window.add_entry()
+        self.assertEqual(self.window.calendar.entry_dates, {today})
+
+    def test_calendar_paints_entry_dot_beside_normal_selected_and_today_numbers(self):
+        calendar = self.window.calendar
+        today = QDate.currentDate()
+        other_day = today.addDays(1)
+        for day, selected in ((other_day, today), (other_day, other_day), (today, today)):
+            with self.subTest(day=day, selected=selected):
+                calendar.setSelectedDate(selected)
+                for has_entry in (False, True):
+                    calendar.set_entry_dates({day} if has_entry else set())
+                    image = QImage(40, 30, QImage.Format.Format_ARGB32)
+                    image.fill(QColor("magenta"))
+                    painter = QPainter(image)
+                    try:
+                        calendar.paintCell(painter, QRect(0, 0, 40, 30), day)
+                    finally:
+                        painter.end()
+                    self.assertEqual(image.pixelColor(35, 15) == QColor("#4caf50"), has_entry)
 
     def test_calendar_summary_tracks_visible_month_and_year(self):
         self.load_dated_entries([
