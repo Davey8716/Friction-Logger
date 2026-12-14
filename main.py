@@ -23,6 +23,12 @@ class EntryCalendar(QCalendarWidget):
         year_button = self.findChild(QToolButton, "qt_calendar_yearbutton")
         self.navigation_bar = year_button.parentWidget()
         self.navigation_layout = self.navigation_bar.layout()
+        self.navigation_bar.setStyleSheet(
+            "QWidget#qt_calendar_navigationbar { background-color: palette(base); } "
+            "QToolButton { background-color: palette(base); color: palette(text); border: none; } "
+            "QToolButton:hover { background-color: palette(button); } "
+            "QComboBox { background-color: palette(button); color: palette(text); }"
+        )
         month_button = self.findChild(QToolButton, "qt_calendar_monthbutton")
         self.month_dropdown = QComboBox(self.navigation_bar)
         self.month_dropdown.setAccessibleName("Choose calendar month")
@@ -59,6 +65,13 @@ class EntryCalendar(QCalendarWidget):
             self.year_dropdown.addItem(str(year), year)
             index = self.year_dropdown.count() - 1
         self.year_dropdown.setCurrentIndex(index)
+        today = QDate.currentDate()
+        current_style = (
+            "QComboBox { color: #4caf50; } "
+            "QComboBox QAbstractItemView { color: palette(text); }"
+        )
+        self.month_dropdown.setStyleSheet(current_style if month == today.month() else "")
+        self.year_dropdown.setStyleSheet(current_style if year == today.year() else "")
 
     def paintCell(self, painter, rect, day):
         if day != QDate.currentDate():
