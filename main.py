@@ -8,7 +8,7 @@ from pathlib import Path
 from PySide6.QtCore import QDate, QPointF, QRectF, Qt, QStandardPaths, Signal
 from PySide6.QtGui import QColor, QFontMetricsF, QKeySequence, QPainter, QShortcut
 from PySide6.QtWidgets import (
-    QApplication, QCalendarWidget, QComboBox, QDialog, QDialogButtonBox, QHBoxLayout, QLabel, QLineEdit,
+    QApplication, QCalendarWidget, QComboBox, QDialog, QDialogButtonBox, QFrame, QHBoxLayout, QLabel, QLineEdit,
     QListWidget, QListWidgetItem, QMainWindow, QMessageBox, QPlainTextEdit,
     QPushButton, QToolButton, QVBoxLayout, QWidget,
 )
@@ -239,7 +239,16 @@ class MainWindow(QMainWindow):
         self.calendar.selectionChanged.connect(self.select_calendar_day)
         # Clicking the highlighted day also reapplies it after choosing All dates.
         self.calendar.clicked.connect(lambda _: self.select_calendar_day())
-        calendar_layout.addWidget(self.calendar)
+        self.calendar_frame = QFrame()
+        self.calendar_frame.setObjectName("calendarFrame")
+        self.calendar_frame.setStyleSheet(
+            "QFrame#calendarFrame { border: 1px solid palette(mid); border-radius: 3px; }"
+        )
+        frame_layout = QVBoxLayout(self.calendar_frame)
+        frame_layout.setContentsMargins(3, 3, 3, 3)
+        frame_layout.setSpacing(0)
+        frame_layout.addWidget(self.calendar)
+        calendar_layout.addWidget(self.calendar_frame)
         self.all_dates_button = QPushButton("Show all dates")
         self.all_dates_button.setToolTip("Show entries from every date, keeping any search text active.")
         self.all_dates_button.setCheckable(True)
@@ -396,6 +405,9 @@ def main():
     parser.add_argument("--data-file", type=Path, help="Use a specific JSON file instead of your normal entries.")
     args = parser.parse_args()
     app = QApplication(sys.argv)
+    app_font = app.font()
+    app_font.setBold(True)
+    app.setFont(app_font)
     app.setApplicationName("PC Friction Logger")
     data_path = Path(QStandardPaths.writableLocation(QStandardPaths.StandardLocation.AppLocalDataLocation))
     try:
