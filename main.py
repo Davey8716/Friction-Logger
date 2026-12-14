@@ -5,8 +5,8 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
-from PySide6.QtCore import QDate, Qt, QStandardPaths, Signal
-from PySide6.QtGui import QColor, QKeySequence, QShortcut
+from PySide6.QtCore import QDate, QRectF, Qt, QStandardPaths, Signal
+from PySide6.QtGui import QColor, QKeySequence, QPainter, QShortcut
 from PySide6.QtWidgets import (
     QApplication, QCalendarWidget, QComboBox, QDialog, QDialogButtonBox, QHBoxLayout, QLabel, QLineEdit,
     QListWidget, QListWidgetItem, QMainWindow, QMessageBox, QPlainTextEdit,
@@ -76,6 +76,15 @@ class EntryCalendar(QCalendarWidget):
     def paintCell(self, painter, rect, day):
         if day != QDate.currentDate():
             super().paintCell(painter, rect, day)
+            if day == self.selectedDate():
+                painter.save()
+                painter.setPen(QColor("white"))
+                painter.setBrush(Qt.BrushStyle.NoBrush)
+                side = min(rect.width(), rect.height()) - 4
+                square = QRectF(0, 0, side, side)
+                square.moveCenter(QRectF(rect).center())
+                painter.drawRect(square)
+                painter.restore()
             return
         # Keep today's number green even when Qt applies selection colours.
         painter.save()
@@ -83,7 +92,11 @@ class EntryCalendar(QCalendarWidget):
                       else self.palette().base())
         painter.fillRect(rect, background)
         painter.setPen(QColor("#4caf50"))
-        painter.drawRect(rect.adjusted(0, 0, -1, -1))
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        diameter = min(rect.width(), rect.height()) - 4
+        circle = QRectF(0, 0, diameter, diameter)
+        circle.moveCenter(QRectF(rect).center())
+        painter.drawEllipse(circle)
         painter.setFont(self.font())
         painter.drawText(rect, Qt.AlignmentFlag.AlignCenter, self.locale().toString(day.day()))
         painter.restore()
