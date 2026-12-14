@@ -1,0 +1,256 @@
+"""A small desktop notebook for PC annoyances."""
+
+import sys
+from datetime import datetime
+from pathlib import Path
+
+from PySide6.QtCore import Qt, QStandardPaths, Signal
+from PySide6.QtGui import QKeySequence, QShortcut
+from PySide6.QtWidgets import (
+    QApplication, QDialog, QDialogButtonBox, QHBoxLayout, QLabel, QLineEdit,
+    QListWidget, QListWidgetItem, QMainWindow, QMessageBox, QPlainTextEdit,
+    QPushButton, QVBoxLayout, QWidget,
+)
+
+from storage import EntryStore
+
+
+class EntryEditor(QPlainTextEdit):
+    save_requested = Signal()
+
+    def keyPressEvent(self, event):
+        if (event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter)
+                and not event.modifiers() & (
+                    Qt.KeyboardModifier.ShiftModifier
+                    | Qt.KeyboardModifier.ControlModifier
+                    | Qt.KeyboardModifier.AltModifier
+                    | Qt.KeyboardModifier.MetaModifier
+                )):
+            self.save_requested.emit()
+            event.accept()
+            return
+        super().keyPressEvent(event)
+
+
+class EditDialog(QDialog):
+    def __init__(self, text, parent):
+        super().__init__(parent)
+        self.setWindowTitle("Edit entry")
+        self.resize(520, 320)
+        layout = QVBoxLayout(self)
+        self.editor = QPlainTextEdit(text)
+        self.editor.setAccessibleName("Entry text")
+        layout.addWidget(self.editor)
+        buttons = QDialogButtonBox(
+            QDialogButtonBox.StandardButton.Save | QDialogButtonBox.StandardButton.Cancel
+        )
+        self.save_button = buttons.button(QDialogButtonBox.StandardButton.Save)
+        self.editor.textChanged.connect(self._validate)
+        buttons.accepted.connect(self.accept)
+        buttons.rejected.connect(self.reject)
+        layout.addWidget(buttons)
+        self._validate()
+
+    def _validate(self):
+        self.save_button.setEnabled(bool(self.editor.toPlainText().strip()))
+
+
+class MainWindow(QMainWindow):
+    def __init__(self, store):
+        super().__init__()
+        self.store = store
+        self.setWindowTitle("PC Friction Logger")
+        self.resize(760, 720)
+        self.setMinimumSize(420, 480)
+        root = QWidget()
+        self.setCentralWidget(root)
+        layout = QVBoxLayout(root)
+        layout.setContentsMargins(20, 20, 20, 20)
+        layout.setSpacing(6)
+
+        title = QLabel("PC Friction Logger")
+        font = title.font()
+        font.setPointSize(20)
+        font.setBold(True)
+        title.setFont(font)
+        layout.addWidget(title)
+        layout.addWidget(QLabel("Get PC annoyances out of your head and into one place."))
+        self.search = QLineEdit()
+        self.search.setPlaceholderText("Search entries…")
+        self.search.setAccessibleName("Search entries")
+        self.search.setClearButtonEnabled(True)
+        self.search.textChanged.connect(lambda: self.refresh())
+        layout.addWidget(self.search)
+
+        entry_label = QLabel("&What's annoying you?")
+        layout.addWidget(entry_label)
+        self.editor = EntryEditor()
+        self.editor.save_requested.connect(self.add_entry)
+        self.editor.setPlaceholderText("For example: My audio output changes every time I reconnect the monitor…")
+        self.editor.setMaximumHeight(130)
+        entry_label.setBuddy(self.editor)
+        layout.addWidget(self.editor)
+        add_row = QHBoxLayout()
+        add_row.addWidget(QLabel("Enter to save · Shift+Enter for a new line"))
+        add_row.addStretch()
+        self.add_button = QPushButton("&Add entry")
+        self.add_button.setEnabled(False)
+        self.add_button.clicked.connect(self.add_entry)
+        self.editor.textChanged.connect(
+            lambda: self.add_button.setEnabled(bool(self.editor.toPlainText().strip()))
+        )
+        add_row.addWidget(self.add_button)
+        layout.addLayout(add_row)
+
+        self.count_label = QLabel()
+        layout.addWidget(self.count_label)
+        self.entries = QListWidget()
+        self.entries.setAccessibleName("Saved annoyances")
+        self.entries.setWordWrap(True)
+        self.entries.setSpacing(6)
+        self.entries.setTextElideMode(Qt.TextElideMode.ElideNone)
+        self.entries.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.entries.itemSelectionChanged.connect(self.update_actions)
+        self.entries.itemDoubleClicked.connect(lambda _: self.edit_entry())
+        layout.addWidget(self.entries, 1)
+        self.empty_label = QLabel()
+        self.empty_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.empty_label.setWordWrap(True)
+        layout.addWidget(self.empty_label, 1)
+        actions = QHBoxLayout()
+        actions.addStretch()
+        self.edit_button = QPushButton("&Edit")
+        self.delete_button = QPushButton("&Delete")
+        self.delete_all_button = QPushButton("Delete all")
+        self.edit_button.clicked.connect(self.edit_entry)
+        self.delete_button.clicked.connect(self.delete_entry)
+        self.delete_all_button.clicked.connect(self.delete_all_entries)
+        actions.addWidget(self.edit_button)
+        actions.addWidget(self.delete_button)
+        actions.addWidget(self.delete_all_button)
+        layout.addLayout(actions)
+
+        QShortcut(QKeySequence.StandardKey.Find, self, activated=self.focus_search)
+        self.refresh()
+        self.editor.setFocus()
+
+    def focus_search(self):
+        self.search.setFocus()
+        self.search.selectAll()
+
+    def selected_entry(self):
+        item = self.entries.currentItem()
+        return item.data(Qt.ItemDataRole.UserRole) if item else None
+
+    def update_actions(self):
+        selected = self.selected_entry() is not None
+        self.edit_button.setEnabled(selected)
+        self.delete_button.setEnabled(selected)
+        self.delete_all_button.setEnabled(bool(self.store.list_entries()))
+
+    def refresh(self, select_id=None):
+        selected = self.selected_entry()
+        select_id = select_id or (selected.id if selected else None)
+        matches = self.store.list_entries(self.search.text())
+        total = len(self.store.list_entries())
+        self.entries.clear()
+        for entry in matches:
+            stamp = datetime.fromisoformat(entry.created_at).astimezone().strftime("%d %b %Y, %H:%M")
+            item = QListWidgetItem(f"{stamp}\n\n{entry.text}")
+            item.setData(Qt.ItemDataRole.UserRole, entry)
+            self.entries.addItem(item)
+            if entry.id == select_id:
+                self.entries.setCurrentItem(item)
+        self.count_label.setText(f"{len(matches)} of {total} entries" if self.search.text()
+                                 else f"{total} {'entry' if total == 1 else 'entries'}")
+        self.empty_label.setText("No matching entries. Try a different search."
+                                 if total else "No entries yet. Log your first annoyance above.")
+        self.empty_label.setVisible(not matches)
+        self.entries.setVisible(bool(matches))
+        self.update_actions()
+
+    def save_error(self, error):
+        QMessageBox.critical(self, "Couldn't save entries", f"Your change was not saved.\n\n{error}")
+
+    def add_entry(self):
+        if not self.editor.toPlainText().strip():
+            return
+        try:
+            entry = self.store.add(self.editor.toPlainText())
+        except (OSError, ValueError) as error:
+            self.save_error(error)
+            return
+        self.editor.clear()
+        self.search.clear()
+        self.refresh(entry.id)
+        self.editor.setFocus()
+
+    def edit_entry(self):
+        entry = self.selected_entry()
+        if entry is None:
+            return
+        dialog = EditDialog(entry.text, self)
+        if dialog.exec() != QDialog.DialogCode.Accepted:
+            return
+        try:
+            self.store.update(entry.id, dialog.editor.toPlainText())
+        except (OSError, ValueError) as error:
+            self.save_error(error)
+            return
+        self.refresh(entry.id)
+
+    def delete_all_entries(self):
+        total = len(self.store.list_entries())
+        if not total:
+            return
+        answer = QMessageBox.question(
+            self, "Delete all entries?",
+            f"Permanently delete all {total} saved entries, including those hidden by search?\n\nThis cannot be undone.",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
+        )
+        if answer != QMessageBox.StandardButton.Yes:
+            return
+        try:
+            self.store.delete_all()
+        except OSError as error:
+            self.save_error(error)
+            return
+        self.search.clear()
+        self.refresh()
+
+    def delete_entry(self):
+        entry = self.selected_entry()
+        if entry is None:
+            return
+        answer = QMessageBox.question(
+            self, "Delete entry?", "Permanently delete this annoyance?",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
+        )
+        if answer != QMessageBox.StandardButton.Yes:
+            return
+        try:
+            self.store.delete(entry.id)
+        except OSError as error:
+            self.save_error(error)
+            return
+        self.refresh()
+
+
+def main():
+    app = QApplication(sys.argv)
+    app.setApplicationName("PC Friction Logger")
+    data_path = Path(QStandardPaths.writableLocation(QStandardPaths.StandardLocation.AppLocalDataLocation))
+    try:
+        store = EntryStore(data_path / "entries.json")
+    except (OSError, ValueError) as error:
+        QMessageBox.critical(None, "Couldn't open entries", f"{error}\n\nYour existing file has not been changed.")
+        return 1
+    window = MainWindow(store)
+    window.show()
+    return app.exec()
+
+
+if __name__ == "__main__":
+    sys.exit(main())
