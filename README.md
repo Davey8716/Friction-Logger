@@ -3,9 +3,13 @@
 A small PySide6 desktop app for keeping PC annoyances in one place.
 Write an entry, click **Add entry**, and find it later using instant search.
 Entries have automatic local date/time stamps and appear newest first.
+The calendar beside the log starts on today and shows today's entries. Select
+a day to view its entries, or click **All dates** to view the entire log.
+Search narrows the selected day's entries; choose **All dates** to search the
+whole log. New entries always use the current date/time and return the view to today.
 Select an entry to edit or delete it; double-click also opens the editor.
 Editing preserves its original timestamp. Deleting requires confirmation.
-**Delete all** removes every saved entry, including entries hidden by search,
+**Delete all** removes every saved entry, including entries hidden by date or search,
 after confirmation.
 
 ## Run on Windows
@@ -19,7 +23,7 @@ python main.py
 
 Use **Enter** to add an entry, **Shift+Enter** for a new line, and **Ctrl+F** to focus search.
 Search is case-insensitive and matches literal text, including punctuation.
-Clearing search shows all entries. Adding an entry also clears search so the
+Clearing search shows all entries within the active date filter. Adding an entry also clears search so the
 new entry is visible.
 
 ## Your data

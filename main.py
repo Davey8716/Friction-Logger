@@ -4,10 +4,10 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
-from PySide6.QtCore import Qt, QStandardPaths, Signal
+from PySide6.QtCore import QDate, Qt, QStandardPaths, Signal
 from PySide6.QtGui import QKeySequence, QShortcut
 from PySide6.QtWidgets import (
-    QApplication, QDialog, QDialogButtonBox, QHBoxLayout, QLabel, QLineEdit,
+    QApplication, QCalendarWidget, QDialog, QDialogButtonBox, QHBoxLayout, QLabel, QLineEdit,
     QListWidget, QListWidgetItem, QMainWindow, QMessageBox, QPlainTextEdit,
     QPushButton, QVBoxLayout, QWidget,
 )
@@ -59,9 +59,10 @@ class MainWindow(QMainWindow):
     def __init__(self, store):
         super().__init__()
         self.store = store
+        self.selected_day = datetime.now().astimezone().date()
         self.setWindowTitle("PC Friction Logger")
-        self.resize(760, 720)
-        self.setMinimumSize(420, 480)
+        self.resize(1000, 720)
+        self.setMinimumSize(760, 560)
         root = QWidget()
         self.setCentralWidget(root)
         layout = QVBoxLayout(root)
@@ -101,8 +102,12 @@ class MainWindow(QMainWindow):
         add_row.addWidget(self.add_button)
         layout.addLayout(add_row)
 
+        results_row = QHBoxLayout()
+        results_row.setSpacing(12)
+        log_layout = QVBoxLayout()
+        log_layout.setSpacing(6)
         self.count_label = QLabel()
-        layout.addWidget(self.count_label)
+        log_layout.addWidget(self.count_label)
         self.entries = QListWidget()
         self.entries.setAccessibleName("Saved annoyances")
         self.entries.setWordWrap(True)
@@ -111,11 +116,11 @@ class MainWindow(QMainWindow):
         self.entries.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.entries.itemSelectionChanged.connect(self.update_actions)
         self.entries.itemDoubleClicked.connect(lambda _: self.edit_entry())
-        layout.addWidget(self.entries, 1)
+        log_layout.addWidget(self.entries, 1)
         self.empty_label = QLabel()
         self.empty_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.empty_label.setWordWrap(True)
-        layout.addWidget(self.empty_label, 1)
+        log_layout.addWidget(self.empty_label, 1)
         actions = QHBoxLayout()
         actions.addStretch()
         self.edit_button = QPushButton("&Edit")
@@ -127,7 +132,26 @@ class MainWindow(QMainWindow):
         actions.addWidget(self.edit_button)
         actions.addWidget(self.delete_button)
         actions.addWidget(self.delete_all_button)
-        layout.addLayout(actions)
+        log_layout.addLayout(actions)
+        results_row.addLayout(log_layout, 1)
+
+        calendar_layout = QVBoxLayout()
+        calendar_layout.setSpacing(6)
+        self.calendar = QCalendarWidget()
+        self.calendar.setAccessibleName("Filter entries by date")
+        self.calendar.setVerticalHeaderFormat(QCalendarWidget.VerticalHeaderFormat.NoVerticalHeader)
+        self.calendar.setSelectedDate(QDate(self.selected_day.year, self.selected_day.month, self.selected_day.day))
+        self.calendar.selectionChanged.connect(self.select_calendar_day)
+        # Clicking the highlighted day also reapplies it after choosing All dates.
+        self.calendar.clicked.connect(lambda _: self.select_calendar_day())
+        calendar_layout.addWidget(self.calendar)
+        self.all_dates_button = QPushButton("All dates")
+        self.all_dates_button.setCheckable(True)
+        self.all_dates_button.clicked.connect(self.show_all_dates)
+        calendar_layout.addWidget(self.all_dates_button)
+        calendar_layout.addStretch()
+        results_row.addLayout(calendar_layout)
+        layout.addLayout(results_row, 1)
 
         QShortcut(QKeySequence.StandardKey.Find, self, activated=self.focus_search)
         self.refresh()
@@ -136,6 +160,15 @@ class MainWindow(QMainWindow):
     def focus_search(self):
         self.search.setFocus()
         self.search.selectAll()
+
+    def select_calendar_day(self):
+        day = self.calendar.selectedDate()
+        self.selected_day = day.toPython()
+        self.refresh()
+
+    def show_all_dates(self):
+        self.selected_day = None
+        self.refresh()
 
     def selected_entry(self):
         item = self.entries.currentItem()
@@ -151,6 +184,9 @@ class MainWindow(QMainWindow):
         selected = self.selected_entry()
         select_id = select_id or (selected.id if selected else None)
         matches = self.store.list_entries(self.search.text())
+        if self.selected_day is not None:
+            matches = [entry for entry in matches
+                       if datetime.fromisoformat(entry.created_at).astimezone().date() == self.selected_day]
         total = len(self.store.list_entries())
         self.entries.clear()
         for entry in matches:
@@ -160,10 +196,18 @@ class MainWindow(QMainWindow):
             self.entries.addItem(item)
             if entry.id == select_id:
                 self.entries.setCurrentItem(item)
-        self.count_label.setText(f"{len(matches)} of {total} entries" if self.search.text()
-                                 else f"{total} {'entry' if total == 1 else 'entries'}")
-        self.empty_label.setText("No matching entries. Try a different search."
-                                 if total else "No entries yet. Log your first annoyance above.")
+        date_label = self.selected_day.strftime("%d %b %Y") if self.selected_day else "All dates"
+        self.count_label.setText(f"{date_label} · {len(matches)} of {total} entries")
+        if not total:
+            empty_message = "No entries yet. Log your first annoyance above."
+        elif self.search.text():
+            empty_message = "No matching entries. Try another search or choose All dates."
+        elif self.selected_day is not None:
+            empty_message = "No entries for this day. Choose another day or All dates."
+        else:
+            empty_message = "No entries yet."
+        self.empty_label.setText(empty_message)
+        self.all_dates_button.setChecked(self.selected_day is None)
         self.empty_label.setVisible(not matches)
         self.entries.setVisible(bool(matches))
         self.update_actions()
@@ -180,6 +224,9 @@ class MainWindow(QMainWindow):
             self.save_error(error)
             return
         self.editor.clear()
+        self.selected_day = datetime.now().astimezone().date()
+        self.calendar.setSelectedDate(QDate(self.selected_day.year, self.selected_day.month, self.selected_day.day))
+        self.calendar.showSelectedDate()
         self.search.clear()
         self.refresh(entry.id)
         self.editor.setFocus()
@@ -204,7 +251,7 @@ class MainWindow(QMainWindow):
             return
         answer = QMessageBox.question(
             self, "Delete all entries?",
-            f"Permanently delete all {total} saved entries, including those hidden by search?\n\nThis cannot be undone.",
+            f"Permanently delete all {total} saved entries, including those hidden by date or search?\n\nThis cannot be undone.",
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
             QMessageBox.StandardButton.No,
         )

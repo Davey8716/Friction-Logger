@@ -2,12 +2,13 @@ import json
 import os
 import tempfile
 import unittest
+from datetime import datetime, time, timedelta, timezone
 from pathlib import Path
 from unittest.mock import patch
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QDate, Qt
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QDialog, QMessageBox
 
@@ -164,6 +165,72 @@ class WindowTests(unittest.TestCase):
         self.assertEqual(self.window.editor.toPlainText(), "")
         QTest.keyClick(self.window.editor, Qt.Key.Key_Return)
         self.assertEqual(len(self.store.list_entries()), 1)
+
+    def load_dated_entries(self, rows):
+        self.store.path.write_text(json.dumps([
+            {"id": str(index), "text": text, "created_at": timestamp.isoformat()}
+            for index, (text, timestamp) in enumerate(rows)
+        ]), encoding="utf-8")
+        self.store = EntryStore(self.store.path)
+        self.window.store = self.store
+        self.window.refresh()
+
+    def test_calendar_today_other_days_search_and_all_dates(self):
+        now = datetime.now().astimezone()
+        yesterday = now - timedelta(days=1)
+        self.load_dated_entries([
+            ("Audio today", now), ("Audio yesterday", yesterday),
+            ("Monitor yesterday", yesterday - timedelta(minutes=1)),
+        ])
+        self.assertEqual(self.window.selected_day, now.date())
+        self.assertEqual(self.window.entries.count(), 1)
+        self.window.calendar.setSelectedDate(QDate(yesterday.year, yesterday.month, yesterday.day))
+        self.assertEqual(self.window.entries.count(), 2)
+        self.window.search.setText("AUDIO")
+        self.assertEqual(self.window.entries.count(), 1)
+        self.assertIn("Audio yesterday", self.window.entries.item(0).text())
+        self.window.all_dates_button.click()
+        self.assertIsNone(self.window.selected_day)
+        self.assertEqual(self.window.entries.count(), 2)
+        # A click on the already highlighted day must restore its date filter.
+        self.window.calendar.clicked.emit(self.window.calendar.selectedDate())
+        self.assertEqual(self.window.selected_day, yesterday.date())
+        self.assertEqual(self.window.entries.count(), 1)
+        self.window.search.clear()
+        self.window.calendar.setSelectedDate(QDate.currentDate().addDays(-10))
+        self.assertEqual(self.window.entries.count(), 0)
+        self.assertIn("No entries for this day", self.window.empty_label.text())
+        self.assertFalse(self.window.edit_button.isEnabled())
+        self.window.all_dates_button.click()
+        self.assertEqual(self.window.entries.count(), 3)
+
+    def test_local_midnight_date_filter(self):
+        today = datetime.now().astimezone().date()
+        midnight = datetime.combine(today, time.min).astimezone()
+        self.load_dated_entries([
+            ("Before midnight", (midnight - timedelta(seconds=1)).astimezone(timezone.utc)),
+            ("After midnight", (midnight + timedelta(seconds=1)).astimezone(timezone(timedelta(hours=-8)))),
+        ])
+        self.assertEqual(self.window.entries.count(), 1)
+        self.assertIn("After midnight", self.window.entries.item(0).text())
+        yesterday = today - timedelta(days=1)
+        self.window.calendar.setSelectedDate(QDate(yesterday.year, yesterday.month, yesterday.day))
+        self.assertEqual(self.window.entries.count(), 1)
+        self.assertIn("Before midnight", self.window.entries.item(0).text())
+
+    def test_add_from_past_day_returns_to_today_and_delete_refreshes(self):
+        self.window.calendar.setSelectedDate(QDate.currentDate().addDays(-5))
+        self.window.search.setText("unmatched")
+        self.window.editor.setPlainText("New entry")
+        self.window.add_button.click()
+        self.assertEqual(self.window.selected_day, datetime.now().astimezone().date())
+        self.assertEqual(self.window.calendar.selectedDate(), QDate.currentDate())
+        self.assertEqual(self.window.search.text(), "")
+        self.assertEqual(self.window.entries.count(), 1)
+        with patch("main.QMessageBox.question", return_value=QMessageBox.StandardButton.Yes):
+            self.window.delete_entry()
+        self.assertEqual(self.window.entries.count(), 0)
+        self.assertFalse(self.window.delete_button.isEnabled())
 
 
 if __name__ == "__main__":
