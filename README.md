@@ -36,10 +36,14 @@ Use **Enter** to add an entry and **Shift+Enter** for a new line.
 Entries are saved immediately in a plain UTF-8 JSON file:
 
 ```text
-%LOCALAPPDATA%\PC Friction Logger\entries.json
+%LOCALAPPDATA%\PC Friction Logger\friction entries.json
 ```
 
 The data folder keeps its original name so existing entries remain available.
+An existing `entries.json` is automatically renamed on startup if the new file
+does not already exist.
+Click **Open data folder** in the top-right corner to open it in your file manager.
+When using `--data-file`, this opens the folder containing that file instead.
 
 The app creates the folder automatically on the first save. Each entry contains
 `id`, `text`, and `created_at` (an ISO timestamp with a timezone).

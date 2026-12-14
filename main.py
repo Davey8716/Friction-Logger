@@ -11,6 +11,17 @@ from main_window import MainWindow
 from storage import EntryStore
 
 
+def open_default_store(data_path):
+    path = data_path / "friction entries.json"
+    old_path = data_path / "entries.json"
+    if not path.exists() and old_path.exists():
+        store = EntryStore(old_path)
+        old_path.rename(path)
+        store.path = path
+        return store
+    return EntryStore(path)
+
+
 def main():
     parser = argparse.ArgumentParser(description="Log and browse everyday friction.")
     parser.add_argument("--data-file", type=Path, help="Use a specific JSON file instead of your normal entries.")
@@ -24,7 +35,7 @@ def main():
     data_path = Path(QStandardPaths.writableLocation(QStandardPaths.StandardLocation.AppLocalDataLocation))
     app.setApplicationName("Friction Logger")
     try:
-        store = EntryStore(args.data_file if args.data_file is not None else data_path / "entries.json")
+        store = EntryStore(args.data_file) if args.data_file is not None else open_default_store(data_path)
     except (OSError, ValueError) as error:
         QMessageBox.critical(None, "Couldn't open entries", f"{error}\n\nYour existing file has not been changed.")
         return 1

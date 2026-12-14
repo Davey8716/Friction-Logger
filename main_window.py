@@ -3,7 +3,8 @@
 from datetime import datetime
 from html import escape
 
-from PySide6.QtCore import QDate, Qt
+from PySide6.QtCore import QDate, Qt, QUrl
+from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (
     QCalendarWidget, QDialog, QFrame, QHBoxLayout, QLabel, QListWidget,
     QListWidgetItem, QMainWindow, QMessageBox, QPushButton, QVBoxLayout, QWidget,
@@ -34,7 +35,14 @@ class MainWindow(QMainWindow):
         font.setPointSize(20)
         font.setBold(True)
         title.setFont(font)
-        layout.addWidget(title)
+        header = QHBoxLayout()
+        header.addWidget(title)
+        header.addStretch()
+        self.data_folder_button = QPushButton("Open data folder")
+        self.data_folder_button.setToolTip("Open the folder containing your saved entries.")
+        self.data_folder_button.clicked.connect(self.open_data_folder)
+        header.addWidget(self.data_folder_button, 0, Qt.AlignmentFlag.AlignTop)
+        layout.addLayout(header)
         layout.addWidget(QLabel("Get annoyances out of your head and into one place."))
         results_row = QHBoxLayout()
         results_row.setSpacing(12)
@@ -156,6 +164,18 @@ class MainWindow(QMainWindow):
 
         self.refresh()
         self.editor.setFocus()
+
+    def open_data_folder(self):
+        folder = self.store.path.resolve().parent
+        try:
+            folder.mkdir(parents=True, exist_ok=True)
+        except OSError as error:
+            QMessageBox.warning(self, "Couldn't open data folder", str(error))
+            return
+        if not QDesktopServices.openUrl(QUrl.fromLocalFile(str(folder))):
+            QMessageBox.warning(
+                self, "Couldn't open data folder", f"Open this folder manually:\n\n{folder}"
+            )
 
     def select_calendar_day(self):
         day = self.calendar.selectedDate()

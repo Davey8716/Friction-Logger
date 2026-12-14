@@ -13,6 +13,7 @@ from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QDialog, QMessageBox
 
 from main_window import MainWindow
+from main import open_default_store
 from storage import EntryStore
 
 
@@ -22,6 +23,35 @@ class StoreTests(unittest.TestCase):
         self.addCleanup(self.folder.cleanup)
         self.path = Path(self.folder.name) / "data" / "entries.json"
         self.store = EntryStore(self.path)
+
+    def test_default_filename_and_legacy_migration(self):
+        folder = self.path.parent
+        store = open_default_store(folder)
+        self.assertEqual(store.path.name, "friction entries.json")
+        entry = self.store.add("Keep this entry")
+        original = self.path.read_bytes()
+        migrated = open_default_store(folder)
+        self.assertEqual(migrated.list_entries(), [entry])
+        self.assertEqual(migrated.path.read_bytes(), original)
+        self.assertFalse(self.path.exists())
+        migrated.update(entry.id, "Still saves")
+        self.assertEqual(EntryStore(migrated.path).list_entries()[0].text, "Still saves")
+
+    def test_default_store_preserves_both_files_when_new_file_exists(self):
+        self.store.add("Legacy entry")
+        new_path = self.path.parent / "friction entries.json"
+        entry = EntryStore(new_path).add("Current entry")
+        legacy_bytes = self.path.read_bytes()
+        self.assertEqual(open_default_store(self.path.parent).list_entries(), [entry])
+        self.assertEqual(self.path.read_bytes(), legacy_bytes)
+
+    def test_invalid_legacy_file_is_left_untouched(self):
+        self.path.parent.mkdir()
+        self.path.write_text("broken json", encoding="utf-8")
+        with self.assertRaises(ValueError):
+            open_default_store(self.path.parent)
+        self.assertEqual(self.path.read_text(encoding="utf-8"), "broken json")
+        self.assertFalse((self.path.parent / "friction entries.json").exists())
 
     def test_save_reload_edit_delete(self):
         first = self.store.add("Audio switches outputs\nAfter reconnecting monitor")
@@ -75,6 +105,28 @@ class WindowTests(unittest.TestCase):
         self.window.show()
         self.app.processEvents()
         self.addCleanup(self.window.close)
+
+    def test_open_data_folder_before_first_save(self):
+        self.window.store = EntryStore(Path(self.folder.name) / "custom" / "entries.json")
+        with patch("main_window.QDesktopServices.openUrl", return_value=True) as open_url:
+            self.window.data_folder_button.click()
+        folder = self.window.store.path.parent
+        self.assertTrue(folder.is_dir())
+        self.assertFalse(self.window.store.path.exists())
+        self.assertEqual(Path(open_url.call_args.args[0].toLocalFile()), folder.resolve())
+
+    def test_open_data_folder_reports_failures(self):
+        with patch("main_window.QDesktopServices.openUrl", return_value=False):
+            with patch("main_window.QMessageBox.warning") as warning:
+                self.window.data_folder_button.click()
+                warning.assert_called_once()
+                self.assertIn(str(self.store.path.parent.resolve()), warning.call_args.args[2])
+        with patch("main_window.QDesktopServices.openUrl") as open_url:
+            with patch.object(Path, "mkdir", side_effect=OSError("Access denied")):
+                with patch("main_window.QMessageBox.warning") as warning:
+                    self.window.data_folder_button.click()
+                    warning.assert_called_once()
+            open_url.assert_not_called()
 
     def test_add_and_delete_confirmation(self):
         self.assertFalse(self.window.add_button.isEnabled())
